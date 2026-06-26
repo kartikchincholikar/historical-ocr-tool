@@ -43,7 +43,13 @@ The heuristics are applied in the following order within the `LocalPolygonsStabl
 - **Source:** `_heatmap_boxes`.
 
 ### II. Distance-Based Assignment
-- **Heuristic:** Each heatmap box is assigned to its nearest `Baseline`. A box is rejected if its distance to the nearest baseline exceeds a threshold (calculated based on the box's size and a scale factor).
+- **Heuristic:** Each heatmap box is assigned to its nearest `Baseline`. A box is rejected if its distance to the nearest baseline exceeds a specific threshold.
+- **Assignment Threshold Logic:**
+  The threshold is calculated using the formula:
+  `max(component_max_distance_px, box_max_side * component_distance_scale)`
+  - `component_max_distance_px` (default `90px`): Acts as a "safety floor" or minimum search distance.
+  - `box_max_side * component_distance_scale` (default `size * 4.0`): Allows larger characters to be assigned from further away.
+- **Why this makes sense:** Larger text characters naturally occupy more vertical space. If a human places a baseline slightly off-center for a large character, a fixed small threshold would reject the character. By scaling the threshold with the character size, the pipeline remains robust to human error in proportion to the font size.
 - **Source:** `_assign_components_to_lines`.
 
 ### III. Ambiguous Component Splitting
