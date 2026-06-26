@@ -74,7 +74,33 @@ The heuristics are applied in the following order within the `LocalPolygonsStabl
 
 ---
 
-## 3. OCR Line Image Processing (Unwrapping)
+## 3. Edge Case Handling and Nuances
+
+The pipeline contains specialized logic for handling irregular human annotations, particularly very short or single-node lines.
+
+### A. Single-Node Text-Lines (Point Baselines)
+When a text-line consists of only a single node (e.g., a margin note or a single character), it is classified as a `"point"` line kind.
+- **Heatmap Assignment:** If a heatmap component is near the node, it is assigned normally. The resulting `Coords` will be based on the shape of that heatmap component.
+- **No Heatmap Assigned:** If no heatmap component is assigned, the pipeline falls back to a **Minimum Band**.
+- **Minimum Band Nuance:** For a point baseline, the "band" is a square centered on the node with a side length of `2 * minimum_half_width_px` (default `24px`).
+
+### B. Short Text-Lines (Few Nodes)
+Lines with very few nodes or short baseline lengths are handled with extra care during assignment and fallback:
+- **Search Area Padding:** For short baselines (where length is less than the standard `station_pad`), the image fallback search area is expanded to ensure a robust search for text components.
+- **Out-and-Back Threshold:** The mirroring detection heuristic requires at least `min_mirror_pairs=3` to confidently trim a doubled-back line. Very short traces with fewer than 3 pairs are preserved unless they are identified as "short tails".
+
+### C. Fallback Hierarchy for Coords
+If the standard heuristics fail to produce a shape, the pipeline uses a strict hierarchy:
+1. **Heatmap-derived shape:** Preferred (highest fidelity to OCR model's internal view).
+2. **Adaptive Binarization shape:** Image-based fallback if heatmaps are missing.
+3. **Minimum Band:** Geometric fallback if no text-like components are found. It creates a simple rectangular band of `minimum_half_width_px` along the baseline.
+
+### D. Polygon Densification
+To ensure the final `Coords` smoothly follow curved baselines, the local polygon is "densified" before being mapped back to the image. It adds extra vertices along the segments so that the mapping from "flattened baseline space" to "curved image space" does not result in angular or clipping artifacts.
+
+---
+
+## 4. OCR Line Image Processing (Unwrapping)
 **Relevant Files:** `app/recognition/line_segmentation/ocr_crops.py`, `app/recognition/line_segmentation/unwrap.py`
 
 After `Coords` and `Baselines` are stored in the PAGE-XML, the OCR tool requires individual text-line images.
